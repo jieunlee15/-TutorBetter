@@ -1,38 +1,32 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import StudentCard from '../components/StudentCard';
 import StudentForm from '../components/StudentForm';
-import { mockStudents } from '../data/students';
 import type { Student } from '../types/student';
 import StudentProfile from './StudentProfile';
+import type { TutorData } from '../hooks/useTutorData';
 
-const STORAGE_KEY = 'tutorbetter-students';
-
-
-export default function Students() {
-  const [students, setStudents] = useState<Student[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : mockStudents;
-    } catch {
-      return mockStudents;
-    }
-  });
+export default function Students({
+  students,
+  setStudents,
+  assessments,
+  setAssessments,
+}: TutorData) {
+  // ==================== STATE ====================
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [editingStudent, setEditingStudent] =
-  useState<Student | null>(null);
-  const [selectedStudentId, setSelectedStudentId] =
-  useState<string | null>(null);
 
-  useEffect(() => {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(students)
-    );
-  }, [students]);
+  const [editingStudent, setEditingStudent] =
+    useState<Student | null>(null);
+
+  const [selectedStudentId, setSelectedStudentId] =
+    useState<string | null>(null);
+
+
+
+  // ==================== SEARCH ====================
 
   const filteredStudents = students.filter((student) => {
     const query = searchQuery.trim().toLowerCase();
@@ -46,57 +40,79 @@ export default function Students() {
     );
   });
 
-  
-function handleSaveStudent(student: Student) {
-  if (editingStudent) {
-    setStudents((previous) =>
-      previous.map((existing) =>
-        existing.id === student.id ? student : existing
-      )
-    );
-  } else {
-    setStudents((previous) => [...previous, student]);
-  }
+  // ==================== CRUD HANDLERS ====================
 
-  setShowForm(false);
-  setEditingStudent(null);
-  setSearchQuery('');
-}
+  function handleSaveStudent(student: Student) {
+    if (editingStudent) {
+      setStudents((previous) =>
+        previous.map((existing) =>
+          existing.id === student.id ? student : existing
+        )
+      );
+    } else {
+      setStudents((previous) => [...previous, student]);
+    }
 
-function handleEditStudent(student: Student) {
-  setEditingStudent(student);
-  setShowForm(true);
-}
-
-function handleDeleteStudent(id: string) {
-  const confirmed = window.confirm(
-    'Are you sure you want to remove this student?'
-  );
-
-  if (!confirmed) return;
-
-  setStudents((previous) =>
-    previous.filter((student) => student.id !== id)
-  );
-
-  if (editingStudent?.id === id) {
     setShowForm(false);
     setEditingStudent(null);
+    setSearchQuery('');
   }
-}
 
-const selectedStudent = students.find(
-  (student) => student.id === selectedStudentId
-);
+  function handleEditStudent(student: Student) {
+    setEditingStudent(student);
+    setShowForm(true);
+  }
 
-if (selectedStudent) {
-  return (
-    <StudentProfile
-      student={selectedStudent}
-      onBack={() => setSelectedStudentId(null)}
-    />
+  function handleDeleteStudent(id: string) {
+    const confirmed = window.confirm(
+      'Remove this student and all their assessment records?'
+    );
+
+    if (!confirmed) return;
+
+    setStudents((previous) =>
+      previous.filter((student) => student.id !== id)
+    );
+
+    setAssessments((previous) =>
+      previous.filter(
+        (assessment) => assessment.studentId !== id
+      )
+    );
+
+    if (editingStudent?.id === id) {
+      setShowForm(false);
+      setEditingStudent(null);
+    }
+  }
+
+  // ==================== PROFILE NAVIGATION ====================
+
+  const selectedStudent = students.find(
+    (student) => student.id === selectedStudentId
   );
-}
+
+  if (selectedStudent) {
+    return (
+      <StudentProfile
+        key={selectedStudent.id}
+        student={selectedStudent}
+        onBack={() => setSelectedStudentId(null)}
+        assessments={assessments.filter(
+          (assessment) =>
+            assessment.studentId === selectedStudent.id
+        )}
+        onAddAssessment={(assessment) =>
+          setAssessments((previous) => [
+            assessment,
+            ...previous,
+          ])
+        }
+      />
+    );
+  }
+
+  // ==================== STUDENTS PAGE ====================
 
   return (
     <div className="students-page">
@@ -120,15 +136,15 @@ if (selectedStudent) {
 
       {showForm && (
         <StudentForm
-            key={editingStudent?.id ?? 'new'}
-            initialStudent={editingStudent ?? undefined}
-            onSave={handleSaveStudent}
-            onCancel={() => {
+          key={editingStudent?.id ?? 'new'}
+          initialStudent={editingStudent ?? undefined}
+          onSave={handleSaveStudent}
+          onCancel={() => {
             setShowForm(false);
             setEditingStudent(null);
-            }}
+          }}
         />
-        )}
+      )}
 
       <div className="students-toolbar">
         <div className="search-box">
@@ -157,11 +173,13 @@ if (selectedStudent) {
         <section className="students-grid">
           {filteredStudents.map((student) => (
             <StudentCard
-                key={student.id}
-                student={student}
-                onEdit={handleEditStudent}
-                onDelete={handleDeleteStudent}
-                onView={(student) => setSelectedStudentId(student.id)}
+              key={student.id}
+              student={student}
+              onEdit={handleEditStudent}
+              onDelete={handleDeleteStudent}
+              onView={(student) =>
+                setSelectedStudentId(student.id)
+              }
             />
           ))}
         </section>

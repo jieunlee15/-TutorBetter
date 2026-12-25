@@ -3,18 +3,25 @@ import { useState } from 'react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './pages/Dashboard';
 import Students from './pages/Students';
+import { useTutorData } from './hooks/useTutorData';
 import './App.css';
 
 function App() {
   const [activePage, setActivePage] = useState('Overview');
+  const tutorData = useTutorData();
 
   function renderPage() {
     switch (activePage) {
       case 'Overview':
-        return <Dashboard />;
+        return (
+          <Dashboard
+            students={tutorData.students}
+            assessments={tutorData.assessments}
+          />
+        );
 
       case 'Students':
-        return <Students />;
+        return <Students {...tutorData} />;
 
       default:
         return (
