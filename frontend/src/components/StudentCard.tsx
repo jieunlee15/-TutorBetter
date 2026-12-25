@@ -6,12 +6,14 @@ interface StudentCardProps {
   student: Student;
   onEdit: (student: Student) => void;
   onDelete: (id: string) => void;
+  onView: (student: Student) => void;
 }
 
 export default function StudentCard({
   student,
   onEdit, 
   onDelete,
+  onView,
 }: StudentCardProps) {
   const initials = student.name
     .split(' ')
@@ -84,6 +86,12 @@ export default function StudentCard({
             </button>
         </div>
         </div>
+            <button
+            className="view-profile-button"
+            onClick={() => onView(student)}
+            >
+            View profile →
+            </button>
     </article>
   );
 }

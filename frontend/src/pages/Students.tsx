@@ -5,8 +5,10 @@ import StudentCard from '../components/StudentCard';
 import StudentForm from '../components/StudentForm';
 import { mockStudents } from '../data/students';
 import type { Student } from '../types/student';
+import StudentProfile from './StudentProfile';
 
 const STORAGE_KEY = 'tutorbetter-students';
+
 
 export default function Students() {
   const [students, setStudents] = useState<Student[]>(() => {
@@ -22,6 +24,8 @@ export default function Students() {
   const [showForm, setShowForm] = useState(false);
   const [editingStudent, setEditingStudent] =
   useState<Student | null>(null);
+  const [selectedStudentId, setSelectedStudentId] =
+  useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem(
@@ -81,6 +85,18 @@ function handleDeleteStudent(id: string) {
   }
 }
 
+const selectedStudent = students.find(
+  (student) => student.id === selectedStudentId
+);
+
+if (selectedStudent) {
+  return (
+    <StudentProfile
+      student={selectedStudent}
+      onBack={() => setSelectedStudentId(null)}
+    />
+  );
+}
 
   return (
     <div className="students-page">
@@ -145,6 +161,7 @@ function handleDeleteStudent(id: string) {
                 student={student}
                 onEdit={handleEditStudent}
                 onDelete={handleDeleteStudent}
+                onView={(student) => setSelectedStudentId(student.id)}
             />
           ))}
         </section>
