@@ -11,6 +11,25 @@ function App() {
   const tutorData = useTutorData();
 
   function renderPage() {
+    if (tutorData.loading) {
+  return <p>Loading TutorBetter...</p>;
+}
+
+if (tutorData.error) {
+  return (
+    <div className="panel">
+      <h3>Unable to connect to TutorBetter</h3>
+      <p>{tutorData.error}</p>
+
+      <button
+        className="primary-button"
+        onClick={() => window.location.reload()}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
     switch (activePage) {
       case 'Overview':
         return (

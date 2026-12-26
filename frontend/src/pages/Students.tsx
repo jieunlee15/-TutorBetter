@@ -9,24 +9,20 @@ import type { TutorData } from '../hooks/useTutorData';
 
 export default function Students({
   students,
-  setStudents,
   assessments,
-  setAssessments,
+  createStudent,
+  updateStudent,
+  deleteStudent,
+  createAssessment,
 }: TutorData) {
-  // ==================== STATE ====================
-
   const [searchQuery, setSearchQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
-
   const [editingStudent, setEditingStudent] =
     useState<Student | null>(null);
-
   const [selectedStudentId, setSelectedStudentId] =
     useState<string | null>(null);
-
-
-
-  // ==================== SEARCH ====================
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const filteredStudents = students.filter((student) => {
     const query = searchQuery.trim().toLowerCase();
@@ -40,53 +36,70 @@ export default function Students({
     );
   });
 
-  // ==================== CRUD HANDLERS ====================
+  async function handleSaveStudent(student: Student) {
+    if (saving) return;
 
-  function handleSaveStudent(student: Student) {
-    if (editingStudent) {
-      setStudents((previous) =>
-        previous.map((existing) =>
-          existing.id === student.id ? student : existing
-        )
+    setSaving(true);
+    setError('');
+
+    try {
+      if (editingStudent) {
+        await updateStudent(student);
+      } else {
+        await createStudent(student);
+      }
+
+      setShowForm(false);
+      setEditingStudent(null);
+      setSearchQuery('');
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save student'
       );
-    } else {
-      setStudents((previous) => [...previous, student]);
+    } finally {
+      setSaving(false);
     }
-
-    setShowForm(false);
-    setEditingStudent(null);
-    setSearchQuery('');
   }
 
   function handleEditStudent(student: Student) {
+    if (saving) return;
+
+    setError('');
     setEditingStudent(student);
     setShowForm(true);
   }
 
-  function handleDeleteStudent(id: string) {
+  async function handleDeleteStudent(id: string) {
+    if (saving) return;
+
     const confirmed = window.confirm(
-      'Remove this student and all their assessment records?'
+      'Remove this student and all their assessments?'
     );
 
     if (!confirmed) return;
 
-    setStudents((previous) =>
-      previous.filter((student) => student.id !== id)
-    );
+    setSaving(true);
+    setError('');
 
-    setAssessments((previous) =>
-      previous.filter(
-        (assessment) => assessment.studentId !== id
-      )
-    );
+    try {
+      await deleteStudent(id);
 
-    if (editingStudent?.id === id) {
-      setShowForm(false);
-      setEditingStudent(null);
+      if (editingStudent?.id === id) {
+        setShowForm(false);
+        setEditingStudent(null);
+      }
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to delete student'
+      );
+    } finally {
+      setSaving(false);
     }
   }
-
-  // ==================== PROFILE NAVIGATION ====================
 
   const selectedStudent = students.find(
     (student) => student.id === selectedStudentId
@@ -102,17 +115,10 @@ export default function Students({
           (assessment) =>
             assessment.studentId === selectedStudent.id
         )}
-        onAddAssessment={(assessment) =>
-          setAssessments((previous) => [
-            assessment,
-            ...previous,
-          ])
-        }
+        onAddAssessment={createAssessment}
       />
     );
   }
-
-  // ==================== STUDENTS PAGE ====================
 
   return (
     <div className="students-page">
@@ -124,7 +130,9 @@ export default function Students({
 
         <button
           className="primary-button"
+          disabled={saving}
           onClick={() => {
+            setError('');
             setEditingStudent(null);
             setShowForm(true);
           }}
@@ -134,12 +142,21 @@ export default function Students({
         </button>
       </header>
 
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {saving && <p>Saving changes...</p>}
+
       {showForm && (
         <StudentForm
           key={editingStudent?.id ?? 'new'}
           initialStudent={editingStudent ?? undefined}
           onSave={handleSaveStudent}
           onCancel={() => {
+            if (saving) return;
             setShowForm(false);
             setEditingStudent(null);
           }}
@@ -155,7 +172,9 @@ export default function Students({
             aria-label="Search students"
             placeholder="Search students or subjects..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) =>
+              setSearchQuery(e.target.value)
+            }
           />
         </div>
 
@@ -177,9 +196,11 @@ export default function Students({
               student={student}
               onEdit={handleEditStudent}
               onDelete={handleDeleteStudent}
-              onView={(student) =>
-                setSelectedStudentId(student.id)
-              }
+              onView={(student) => {
+                if (!saving) {
+                  setSelectedStudentId(student.id);
+                }
+              }}
             />
           ))}
         </section>

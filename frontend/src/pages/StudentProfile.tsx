@@ -11,7 +11,7 @@ interface StudentProfileProps {
   student: Student;
   assessments: Assessment[];
   onBack: () => void;
-  onAddAssessment: (assessment: Assessment) => void;
+  onAddAssessment: (assessment: Assessment) => Promise<void>;
 }
 
 export default function StudentProfile({
@@ -21,6 +21,8 @@ export default function StudentProfile({
   onAddAssessment,
 }: StudentProfileProps) {
   const [showForm, setShowForm] = useState(false);
+  const [savingAssessment, setSavingAssessment] = useState(false);
+  const [assessmentError, setAssessmentError] = useState('');
 
   const initials = student.name
     .split(' ')
@@ -29,12 +31,41 @@ export default function StudentProfile({
     .join('')
     .toUpperCase();
 
+  async function handleSaveAssessment(assessment: Assessment) {
+    if (savingAssessment) return;
+
+    setSavingAssessment(true);
+    setAssessmentError('');
+
+    try {
+      await onAddAssessment(assessment);
+      setShowForm(false);
+    } catch (error) {
+      setAssessmentError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save assessment'
+      );
+    } finally {
+      setSavingAssessment(false);
+    }
+  }
+
   return (
     <div className="student-profile-page">
-      <button className="back-button" onClick={onBack}>
+
+      {/* Back navigation */}
+
+      <button
+        className="back-button"
+        onClick={onBack}
+        disabled={savingAssessment}
+      >
         <ArrowLeft size={18} />
         Back to students
       </button>
+
+      {/* Student information */}
 
       <header className="profile-header">
         <div className="profile-avatar">{initials}</div>
@@ -50,6 +81,8 @@ export default function StudentProfile({
           {student.status}
         </span>
       </header>
+
+      {/* Enrolled subjects */}
 
       <section className="profile-section">
         <h2>Enrolled subjects</h2>
@@ -74,28 +107,46 @@ export default function StudentProfile({
         </div>
       </section>
 
+      {/* Learning analytics */}
+
+      <LearningInsights assessments={assessments} />
+
+      {/* Assessment history */}
+
       <section className="profile-section">
         <div className="section-header">
-          <LearningInsights assessments={assessments} />
           <h2>Assessment history</h2>
 
           <button
             className="primary-button"
-            onClick={() => setShowForm(true)}
+            disabled={savingAssessment}
+            onClick={() => {
+              setAssessmentError('');
+              setShowForm(true);
+            }}
           >
             <Plus size={18} />
             Record assessment
           </button>
         </div>
 
+        {assessmentError && (
+          <p className="form-error" role="alert">
+            {assessmentError}
+          </p>
+        )}
+
+        {savingAssessment && <p>Saving assessment...</p>}
+
         {showForm && (
           <AssessmentForm
             student={student}
-            onSave={(assessment) => {
-              onAddAssessment(assessment);
-              setShowForm(false);
+            onSave={handleSaveAssessment}
+            onCancel={() => {
+              if (!savingAssessment) {
+                setShowForm(false);
+              }
             }}
-            onCancel={() => setShowForm(false)}
           />
         )}
 
